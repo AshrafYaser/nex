@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+    <title>Ashraf Yaser - Cache</title>
+    <meta name="author" content="ArabPixel">
+    <link rel="stylesheet" href="./includes/css/colors/gold.css">
+    <link rel="stylesheet" href="./includes/css/layouts/index.css">
+    <link rel="stylesheet" href="./includes/css/cache.css">
+</head>
+
+<body class="bg-gray-900 text-white">
+    <main class="mainContainer">
+        <section class="cache-screen">
+            <img class="ay-cache-logo" src="./includes/assets/icons/ay.svg" alt="AY"><div class="ay-cache-brand" dir="ltr">ASHRAF YASER</div><div class="cache-title" id="ayCacheTitle">حفظ الموقع للعمل دون إنترنت</div>
+            <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" id="progressFill"></div>
+            </div>
+            <div class="cache-subtitle" id="cacheStatus">جارٍ التحضير...</div>
+        </section>
+        <div class="absolute bottom-10 text-center w-full"><span id="ayCacheFooter">نظام حفظ الموقع حسب إصدار الجهاز</span> · كل من له نبي يصلي عليه</div>
+        <div id="fwElement" style="bottom: 1rem;" class="absolute text-center w-full"></div>
+    </main>
+
+    <iframe id="cacheFrame" src="about:blank"></iframe>
+
+    <script src="./includes/js/storage.js"></script>
+    <script src="./includes/js/testMode.js"></script>
+    <script src="./includes/js/firmware.js"></script>
+    <script>
+        var fwVersion = getPs4FwVersion();
+        var targetPage = getCachePage(fwVersion);
+
+        var arCache = storage.getString('language', 'ar') === 'ar';
+        document.documentElement.lang = arCache ? 'ar' : 'en';
+        document.documentElement.dir = arCache ? 'rtl' : 'ltr';
+        function ct(ar, en) { return arCache ? ar : en; }
+        document.getElementById('ayCacheTitle').textContent = ct('حفظ الموقع للعمل دون إنترنت', 'Save site for offline use');
+        document.getElementById('ayCacheFooter').textContent = ct('نظام حفظ الموقع حسب إصدار الجهاز', 'Firmware-based caching system');
+        var statusEl = document.getElementById('cacheStatus');
+        var fillEl = document.getElementById('progressFill');
+        var frame = document.getElementById('cacheFrame');
+
+        // display firmware
+        document.getElementById('fwElement').textContent = ct('إصدار النظام ', 'Firmware ') + fwVersion
+        // Listen for postMessages from the iframe (iframe_cache.js)
+        window.addEventListener('message', function (event) {
+            var data = event.data;
+            if (!data || !data.type) return;
+
+            if (data.type === 'CACHE_CHECKING') {
+                statusEl.textContent = ct('جارٍ التحقق من التحديثات...', 'Checking for updates...');
+
+            } else if (data.type === 'CACHE_DOWNLOADING') {
+                statusEl.textContent = ct('جارٍ حفظ الملفات الجديدة...', 'Caching new files...');
+
+            } else if (data.type === 'CACHE_PROGRESS') {
+                if (data.percent >= 0) {
+                    fillEl.style.width = data.percent + '%';
+                    statusEl.textContent = ct('جارٍ حفظ التحديث... ', 'Caching the update... ') + data.percent + '%';
+                } else if (data.loaded && data.total) {
+                    statusEl.textContent = ct('جارٍ حفظ التحديث... (', 'Caching the update... (') + data.loaded + ' of ' + data.total + ')';
+                } else {
+                    statusEl.textContent = ct('جارٍ حفظ التحديثات...', 'Caching the updates...');
+                }
+
+            } else if (data.type === 'CACHE_COMPLETE') {
+                fillEl.style.width = '100%';
+                statusEl.textContent = ct('اكتمل الحفظ! جارٍ العودة...', 'Cache complete! Redirecting...');
+                setTimeout(function () {
+                    window.location.replace(mainPage);
+                }, 1000);
+
+            } else if (data.type === 'CACHE_UPDATED') {
+                fillEl.style.width = '100%';
+                statusEl.textContent = ct('تم التحديث! جارٍ العودة...', 'Updated to latest version! Redirecting...');
+                setTimeout(function () {
+                    window.location.replace(mainPage);
+                }, 1000);
+
+            } else if (data.type === 'CACHE_UP_TO_DATE') {
+                fillEl.style.width = '100%';
+                statusEl.textContent = ct('الموقع محدث بالفعل! جارٍ العودة...', 'Already up to date! Redirecting...');
+                setTimeout(function () {
+                    window.location.replace(mainPage);
+                }, 800);
+
+            } else if (data.type === 'CACHE_ERROR') {
+                var reason = data.reason || ct('خطأ غير معروف', 'Unknown error');
+                statusEl.textContent = ct('خطأ في الحفظ: ', 'Cache error: ') + reason;
+                setTimeout(function () {
+                    // window.location.replace(mainPage);
+                }, 3000);
+            }
+        }, false);
+
+        // Load the firmware-based cache page into the hidden iframe
+        statusEl.textContent = ct('بدء الحفظ للإصدار ', 'Starting cache for firmware ') + (fwVersion || ct('غير معروف', 'unknown')) + '...';
+        frame.src = targetPage;
+    </script>
+</body>
+
+</html>
